@@ -13,9 +13,8 @@ scrape_configs:
   - job_name: gateway
     metrics_path: /metrics
     static_configs:
-      - targets: ["gateway:8080"]
+      - targets: ["gateway:8000"]
         labels:
-          service: gateway
           objective: platform
 
   - job_name: locations
@@ -23,7 +22,6 @@ scrape_configs:
     static_configs:
       - targets: ["locations:8001"]
         labels:
-          service: locations
           objective: obj1
 
   - job_name: map
@@ -31,7 +29,6 @@ scrape_configs:
     static_configs:
       - targets: ["map:8002"]
         labels:
-          service: map
           objective: obj2
 
   - job_name: requests
@@ -39,7 +36,6 @@ scrape_configs:
     static_configs:
       - targets: ["requests:8003"]
         labels:
-          service: requests
           objective: obj3
 
   - job_name: realtime
@@ -47,7 +43,6 @@ scrape_configs:
     static_configs:
       - targets: ["realtime:8004"]
         labels:
-          service: realtime
           objective: obj3
 
   - job_name: notifications
@@ -55,5 +50,4 @@ scrape_configs:
     static_configs:
       - targets: ["notifications:8005"]
         labels:
-          service: notifications
           objective: obj3

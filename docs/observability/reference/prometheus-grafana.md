@@ -101,6 +101,51 @@ flowchart TD
   A3 --> UI
 ```
 
+### Alert Lifecycle State Diagram
+
+This UML state diagram shows how Prometheus transitions each alert rule over time so brief restarts do not trigger false alarms:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Inactive
+  Inactive --> Pending: Condition becomes true (e.g. up == 0)
+  Pending --> Inactive: Condition clears before 'for' window ends
+  Pending --> Firing: Condition stays true for full 'for' window (1m or 5m)
+  Firing --> Inactive: Service recovers and condition clears
+```
+
+## Monitored Targets and Dashboard Panels
+
+### Scrape Targets (`prometheus.yml`)
+
+Prometheus scrapes its own health plus all six core DWMS microservices on `dwms-net`:
+
+| Job Name | Target | Path | Objective Label | Role in DWMS |
+|---|---|---|---|---|
+| `prometheus` | `localhost:9090` | `/metrics` | none | Self-monitoring of Prometheus TSDB and scraper |
+| `gateway` | `gateway:8000` | `/metrics` | `platform` | API gateway entry point (auth, rate limiting, routing) |
+| `locations` | `locations:8001` | `/metrics` | `obj1` | Waste-location reporting and sensor ingestion |
+| `map` | `map:8002` | `/metrics` | `obj2` | Color-coded waste and road-condition map service |
+| `requests` | `requests:8003` | `/metrics` | `obj3` | SPF collection request lifecycle |
+| `realtime` | `realtime:8004` | `/metrics` | `obj3` | WebSocket/SSE live updates |
+| `notifications` | `notifications:8005` | `/metrics` | `obj3` | Dispatch and status notifications |
+
+### Grafana Dashboard Panels (`DWMS Service Overview`)
+
+| Panel ID | Panel Title | Type | What It Shows |
+|---|---|---|---|
+| `1` | `Service Up Status` | `stat` | Whether each service is reachable (`1` = up, `0` = down) |
+| `2` | `Request Rate by Service (req/s)` | `timeseries` | Incoming HTTP traffic per service over time |
+| `3` | `5xx Error Rate by Service` | `timeseries` | Percentage of failed server responses per service |
+| `4` | `p99 Request Latency (seconds)` | `timeseries` | 99th-percentile response time (slowest 1% of requests) |
+
+## Design Rationale and Engineering Standards
+
+- **RED Method for Microservices:** Metrics follow the industry-standard **RED** method: **R**ate (`http_requests_total`), **E**rrors (`status=~"5.."`), and **D**uration (`http_request_duration_seconds_bucket`), paired with `up` availability.
+- **Symptom-Based Alerting with `for` Guards:** Alerts fire on user-visible symptoms (service unreachable for `1m`, error ratio `> 5%` for `5m`, p99 latency `> 500 ms` for `5m`) rather than noisy CPU spikes, preventing false alarms during brief restarts.
+- **Why Self-Hosted Prometheus + Grafana:** Chosen over manual `docker logs` debugging (too slow across six services) and paid cloud monitoring services such as Datadog or New Relic (cost and vendor lock-in). Provisioning dashboards and datasources as code in Git keeps deployments reproducible across student laptops, CI, and cloud VMs.
+- **Keeping Metric Labels Clean (Cardinality Guardrail):** Metric labels are kept bounded (`job`, `status`, `le`, `objective`). Unbounded identifiers such as `user_id` or `X-Request-Id` ULIDs belong in Feature 5 distributed traces and logs, never as Prometheus metric labels, so the time-series history database (TSDB) memory stays predictable.
+
 ## API
 
 **N/A** (Feature 4 is an infrastructure observability stack, not an application HTTP API, so there is no OpenAPI contract in `docs/api/`).
@@ -152,6 +197,14 @@ Storage volumes and metric series used by the stack:
 | `dwms-net` network does not exist | `docker compose up` fails because `dwms-net` is `external: true` | Run `docker network create dwms-net` or start the core Compose stack first |
 | Service does not expose `/metrics` | Scrape returns `404`, `up` becomes `0`, `DWMSServiceDown` fires after `1m` | Expected until backend services instrument `/metrics` |
 | Invalid YAML/JSON or PromQL rule syntax | `promtool` or Python validation exits non-zero | Fix syntax and re-run `promtool check config` and `promtool check rules` |
+
+## Incident Response Runbook (When an Alert Fires)
+
+| Alert (Severity) | Impact on Users | First Triage Check | Mitigation |
+|---|---|---|---|
+| `DWMSServiceDown` (`critical`) | Citizens or operators cannot reach that feature | Check `http://127.0.0.1:9090/targets`, run `docker compose ps`, and inspect container logs | Restart the failed container, verify `dwms-net` attachment, and confirm `/healthz` returns `200` |
+| `DWMSHighErrorRate` (`warning`) | More than 5% of requests are failing with `5xx` errors | Open Panel 3 (`5xx Error Rate by Service`) in Grafana and correlate failing requests via `X-Request-Id` (Feature 5) | Check database/Redis connectivity, inspect recent code changes, or roll back the affected service |
+| `DWMSHighLatencyP99` (`warning`) | Slow map loads or delayed dispatch actions (`> 500 ms`) | Open Panel 4 (`p99 Request Latency`) and Panel 2 (`Request Rate`) to check if traffic spiked | Inspect slow PostGIS queries or downstream timeouts and scale or optimize the bottleneck |
 
 ## Run and test locally
 

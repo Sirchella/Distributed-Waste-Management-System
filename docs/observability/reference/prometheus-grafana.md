@@ -1,26 +1,29 @@
 # Observability Stack: Prometheus and Grafana (Feature 4)
 
+!!! info "At a Glance"
+    Think of Feature 4 as the **health monitor and smoke alarm** for the Distributed Waste Management System (DWMS). It checks all six city waste-management services every 15 seconds, raises early-warning alerts if anything breaks or slows down, and displays live system health in Grafana with zero changes to application code.
+
 | Field | Details |
 |---|---|
 | **Feature** | Feature 4: Platform Health Monitoring & Dashboards (`Observability Stack`) |
-| **Components** | Prometheus & Grafana (`infrastructure/observability/`) |
+| **Components** | Prometheus `v2.54.1` & Grafana `11.2.2` (`infrastructure/observability/`) |
 | **Owner (IMP)** | AJA CHELLA ASAMBA JR (`@Sirchella`, `ICTU20233787`) |
 | **Status** | Draft (in review on [PR #188](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/188)) |
 
+---
+
 ## Purpose
 
-Think of Feature 4 as the **health monitor and smoke alarm** for the Distributed Waste Management System (DWMS).
+When citizens report uncollected waste, operators view the live map, or collection teams receive dispatches, six behind-the-scenes software services must stay fast and online. Without monitoring, city leaders or operators would only find out something broke when users start complaining.
 
-When citizens report uncollected waste, operators view the live map, or collection teams receive dispatches, six behind-the-scenes software services must stay fast and online. Without monitoring, a mayor, city manager, or operator would only find out something broke when users start complaining.
+### Who Benefits
 
-Feature 4 solves this without changing any application code. It uses **Prometheus** (`v2.54.1`) to automatically check every service every 15 seconds and **Grafana** (`11.2.2`) to display the live health, traffic, and speed of the whole platform on one easy-to-read screen.
-
-### Who Benefits (In Plain Terms)
-
-- **City / Municipal Leaders (e.g., a Mayor):** Can see at a glance whether the public waste-reporting and dispatch platform is healthy and reliable.
-- **Investors & Stakeholders:** Have measurable proof of system uptime, error rates, and response speed over a 7-day history.
-- **Operators & Support Staff:** Get early warnings within 1 to 5 minutes if a service goes offline, starts failing, or slows down.
-- **Developers & Testers:** Can spot and fix bottlenecks using real numbers instead of guessing.
+| Reader | What Feature 4 Gives You |
+|---|---|
+| **Mayor / City Leaders** | See at a glance whether the public waste-reporting and dispatch platform is online and reliable |
+| **Investors & Stakeholders** | Measurable proof of system uptime, error rates, and response speed across a 7-day history |
+| **Operators & Support Staff** | Early warnings within 1 to 5 minutes if a service goes offline, starts failing, or slows down |
+| **Developers & Testers** | Live metrics and charts to locate and fix bottlenecks using real numbers instead of guessing |
 
 ### Feature Objectives
 
@@ -31,11 +34,14 @@ Feature 4 solves this without changing any application code. It uses **Prometheu
 
 ## How It Works (In Simple Terms)
 
-If you are not a software engineer, here is what each piece does:
+| Step | Component | Plain-English Role |
+|---|---|---|
+| **1. Report** | Service `/metrics` page | Each part of the waste platform publishes a simple counter page (requests received, failures, and response times) |
+| **2. Inspect & Alert** | **Prometheus** (`v2.54.1`) | Visits every `/metrics` page every 15 seconds, stores 7 days of history, and checks 3 alarm rules |
+| **3. Visualize** | **Grafana** (`11.2.2`) | Reads the saved numbers and draws live charts (`DWMS Service Overview`) in your browser, like a car dashboard |
 
-- **Health & Speed Reports (`/metrics`):** Each part of the waste platform publishes a simple counter page (how many requests arrived, how many failed, and how long they took).
-- **Prometheus (The Inspector & Alarm):** Every 15 seconds, Prometheus visits each service's counter page, saves the numbers in a 7-day history log, and checks three alarm rules (is anything down, failing too often, or running too slowly?).
-- **Grafana (The Control Screen):** Grafana reads those saved numbers from Prometheus and draws live charts (`DWMS Service Overview`) in a web browser, just like a car dashboard showing speed and warning lights.
+!!! tip "Zero application code changes"
+    Feature 4 runs completely outside the six microservices inside `infrastructure/observability/`. No application source code or Feature 1 root Compose files were modified.
 
 ## Where it fits
 

@@ -1,6 +1,11 @@
 # Observability Stack: Prometheus and Grafana (Feature 4)
 
-**Service:** `infrastructure/observability` (`prometheus`, `grafana`) · **Owner (IMP):** AJA CHELLA ASAMBA JR (`@Sirchella`, `ICTU20233787`) · **Status:** draft (PR #188)
+| Field | Details |
+|---|---|
+| **Feature** | Feature 4: Platform Health Monitoring & Dashboards (`Observability Stack`) |
+| **Components** | Prometheus & Grafana (`infrastructure/observability/`) |
+| **Owner (IMP)** | AJA CHELLA ASAMBA JR (`@Sirchella`, `ICTU20233787`) |
+| **Status** | Draft (in review on [PR #188](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/188)) |
 
 ## Purpose
 

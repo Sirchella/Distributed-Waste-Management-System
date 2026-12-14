@@ -4,22 +4,33 @@
 
 ## Purpose
 
-Feature 4 provides centralized metrics collection, automated alerting rules, and pre-built service dashboards for the Distributed Waste Management System (DWMS) without changing any application code. Operators, developers, and testers use **Prometheus** (`v2.54.1`) to collect health and performance numbers from all six core microservices and **Grafana** (`11.2.2`) to view those numbers on live charts.
+Think of Feature 4 as the **health monitor and smoke alarm** for the Distributed Waste Management System (DWMS).
+
+When citizens report uncollected waste, operators view the live map, or collection teams receive dispatches, six behind-the-scenes software services must stay fast and online. Without monitoring, a mayor, city manager, or operator would only find out something broke when users start complaining.
+
+Feature 4 solves this without changing any application code. It uses **Prometheus** (`v2.54.1`) to automatically check every service every 15 seconds and **Grafana** (`11.2.2`) to display the live health, traffic, and speed of the whole platform on one easy-to-read screen.
+
+### Who Benefits (In Plain Terms)
+
+- **City / Municipal Leaders (e.g., a Mayor):** Can see at a glance whether the public waste-reporting and dispatch platform is healthy and reliable.
+- **Investors & Stakeholders:** Have measurable proof of system uptime, error rates, and response speed over a 7-day history.
+- **Operators & Support Staff:** Get early warnings within 1 to 5 minutes if a service goes offline, starts failing, or slows down.
+- **Developers & Testers:** Can spot and fix bottlenecks using real numbers instead of guessing.
 
 ### Feature Objectives
 
-- **Centralized metrics collection:** Scrape `/metrics` every 15 seconds across all six DWMS services (`gateway`, `locations` for Obj 1, `map` for Obj 2, and `requests`, `realtime`, `notifications` for Obj 3) with 7-day retention.
-- **Automated alerting:** Detect service outages (`DWMSServiceDown`), high 5xx error rates (`DWMSHighErrorRate` > 5%), and slow responses (`DWMSHighLatencyP99` > 500 ms) automatically.
-- **Zero-manual-setup dashboards:** Auto-provision the Prometheus datasource and `DWMS Service Overview` Grafana dashboard (`uid: dwms-overview`) on startup.
-- **Secure, modular integration:** Attach to the shared `dwms-net` Docker network without modifying Feature 1's root Compose file, while restricting Prometheus to `127.0.0.1:9090` and requiring Grafana admin credentials.
+- **Always-on health checks:** Check all six core DWMS services (`gateway`, `locations` for reporting, `map` for the waste map, and `requests`, `realtime`, `notifications` for collection dispatch) every 15 seconds and keep 7 days of history.
+- **Early warning alerts:** Automatically raise an alert when a service stops responding (`DWMSServiceDown`), when server failures exceed 5% (`DWMSHighErrorRate`), or when response times cross half a second (`DWMSHighLatencyP99` > 500 ms).
+- **Ready-to-use visual dashboard:** Start Grafana with the `DWMS Service Overview` screen (`uid: dwms-overview`) already wired up, requiring zero manual setup.
+- **Safe, modular setup:** Plug into the system's shared internal network (`dwms-net`) without altering other teams' files, while keeping the raw monitoring control panel locked to the host machine (`127.0.0.1:9090`) and protecting Grafana behind a mandatory admin password.
 
 ## How It Works (In Simple Terms)
 
-If you are new to observability, here is what each piece does in plain language:
+If you are not a software engineer, here is what each piece does:
 
-- **Metrics (`/metrics`):** A lightweight status page that each microservice exposes so monitoring tools can read counts (like total requests, error counts, and response times).
-- **Prometheus (Collector & Alert Evaluator):** Every 15 seconds, Prometheus visits each service's `/metrics` address ("scraping"), saves the numbers for 7 days, and checks whether any service is down, returning too many errors, or responding too slowly.
-- **Grafana (Visual Dashboard):** Grafana reads the saved numbers from Prometheus and draws live graphs (`DWMS Service Overview`) in your web browser so you can spot problems at a glance without logging into containers.
+- **Health & Speed Reports (`/metrics`):** Each part of the waste platform publishes a simple counter page (how many requests arrived, how many failed, and how long they took).
+- **Prometheus (The Inspector & Alarm):** Every 15 seconds, Prometheus visits each service's counter page, saves the numbers in a 7-day history log, and checks three alarm rules (is anything down, failing too often, or running too slowly?).
+- **Grafana (The Control Screen):** Grafana reads those saved numbers from Prometheus and draws live charts (`DWMS Service Overview`) in a web browser, just like a car dashboard showing speed and warning lights.
 
 ## Where it fits
 
@@ -175,14 +186,17 @@ docker run --rm --entrypoint promtool -v "$PWD/infrastructure/observability/prom
 docker run --rm --entrypoint promtool -v "$PWD/infrastructure/observability/prometheus:/etc/prometheus:ro" prom/prometheus:v2.54.1 check rules /etc/prometheus/alerts.yml
 ```
 
-Expected results:
+Tests run, why each one is necessary, and the verified results:
 
-- `ALL_YAML_JSON_VALID`
-- Both `docker compose ... config --quiet` commands exit `0`
-- `promtool check config` prints `SUCCESS: 1 rule files found` and `SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax`
-- `promtool check rules` prints `SUCCESS: 3 rules found`
+| Check | Why We Run It | Verified Result |
+|---|---|---|
+| Python YAML & JSON syntax check | Catches indentation, bracket, or formatting mistakes across all 6 YAML files and `dwms-overview.json` before starting Docker | Passed (`ALL_YAML_JSON_VALID`) |
+| `docker compose ... config --quiet` (Prometheus & Grafana) | Proves both Compose files resolve cleanly, attach to `dwms-net`, and enforce required variables like `GF_SECURITY_ADMIN_PASSWORD` | Passed (exit `0` on both) |
+| `promtool check config /etc/prometheus/prometheus.yml` | Official Prometheus validator; confirms scrape targets, intervals, and the link to `alerts.yml` are valid | Passed (`SUCCESS: 1 rule files found`, valid config syntax) |
+| `promtool check rules /etc/prometheus/alerts.yml` | Validates the PromQL alert formulas (`DWMSServiceDown`, `DWMSHighErrorRate`, `DWMSHighLatencyP99`) so alerts do not fail silently at runtime | Passed (`SUCCESS: 3 rules found`) |
+| `mkdocs build --strict` | Confirms this documentation page builds cleanly for Read the Docs with zero warnings or broken links | Passed (exit `0`, zero warnings or errors) |
 
-Then check `http://127.0.0.1:9090/-/healthy` and `http://localhost:3002/api/health`, and confirm `DWMS Service Overview` (`uid: dwms-overview`) is provisioned in Grafana.
+When running the containers live, check `http://127.0.0.1:9090/-/healthy` and `http://localhost:3002/api/health`, and confirm `DWMS Service Overview` (`uid: dwms-overview`) is provisioned in Grafana.
 
 ### 5. Troubleshoot
 

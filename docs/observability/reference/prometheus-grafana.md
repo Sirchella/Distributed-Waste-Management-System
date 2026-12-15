@@ -45,7 +45,7 @@ When citizens report uncollected waste, operators view the live map, or collecti
 
 ## Where it fits
 
-The architecture diagram below shows how Prometheus and Grafana sit on the shared `dwms-net` Docker network alongside the six DWMS microservices, while keeping Prometheus restricted to `127.0.0.1` (localhost) on the host machine.
+**In plain English:** Prometheus and Grafana sit inside the same private Docker network (`dwms-net`) as the six waste-management services so they can check each service's health privately, while keeping the raw Prometheus control panel locked to the host computer (`127.0.0.1`) so outsiders on the internet cannot touch it.
 
 ```mermaid
 flowchart LR
@@ -75,7 +75,7 @@ flowchart LR
 
 ### Runtime Interaction Sequence
 
-This sequence diagram shows the step-by-step flow from scraping a service to displaying a chart in Grafana:
+**In plain English:** Every 15 seconds, Prometheus asks each service *"How are you doing?"*, saves the numbers, and checks the alarm rules. Whenever someone opens Grafana in a browser, Grafana asks Prometheus for those numbers and draws live charts.
 
 ```mermaid
 sequenceDiagram
@@ -99,7 +99,7 @@ sequenceDiagram
 
 ### Alert Evaluation Flow
 
-Prometheus evaluates three alerting rules in `infrastructure/observability/prometheus/alerts.yml` every 15 seconds:
+**In plain English:** Every 15 seconds, Prometheus checks three simple questions: *Is any service offline? Are more than 5% of requests failing? Are responses taking longer than half a second?*
 
 ```mermaid
 flowchart TD
@@ -114,7 +114,7 @@ flowchart TD
 
 ### Alert Lifecycle State Diagram
 
-This UML state diagram shows how Prometheus transitions each alert rule over time so brief restarts do not trigger false alarms:
+**In plain English:** A brief 5-second hiccup will not wake anyone up. An alarm waits quietly (`Pending`) and only turns red (`Firing`) if the problem stays broken for the full waiting window (`1` or `5` minutes).
 
 ```mermaid
 stateDiagram-v2
@@ -159,21 +159,17 @@ Prometheus scrapes its own health plus all six core DWMS microservices on `dwms-
 
 ## API
 
-**N/A** (Feature 4 is an infrastructure observability stack, not an application HTTP API, so there is no OpenAPI contract in `docs/api/`).
-
-For operational health and monitoring, the stack exposes the following built-in endpoints:
+**In plain English:** Feature 4 does not create new public app screens or citizen/truck APIs; it only watches the six existing services, so no OpenAPI contract in `docs/api/` is needed (`N/A`). Its own built-in health and alarm pages are listed below:
 
 | Component | Endpoint | Purpose |
 |---|---|---|
-| Prometheus | `GET http://127.0.0.1:9090/-/healthy` | Container healthcheck and liveness probe |
-| Prometheus | `GET http://127.0.0.1:9090/alerts` | Live alert rule evaluation UI |
-| Grafana | `GET http://localhost:3002/api/health` | Container healthcheck and liveness probe |
+| Prometheus | `GET http://127.0.0.1:9090/-/healthy` | Quick "are you alive?" check for Prometheus |
+| Prometheus | `GET http://127.0.0.1:9090/alerts` | Live screen showing which alarms are active |
+| Grafana | `GET http://localhost:3002/api/health` | Quick "are you alive?" check for Grafana |
 
 ## Data model
 
-**N/A** for relational or PostGIS tables (Feature 4 does not own any PostgreSQL schema).
-
-Storage volumes and metric series used by the stack:
+**In plain English:** Feature 4 does not store citizen profiles, waste reports, or street maps, so it owns no PostgreSQL/PostGIS database tables (`N/A`). Instead, it keeps 7 days of numbered health snapshots and saves Grafana's dashboard setup on disk:
 
 - **Prometheus TSDB (`prometheus-data` volume mounted at `/prometheus`):** Stores scraped time-series metrics with 7-day retention (`--storage.tsdb.retention.time=7d`).
 - **Grafana storage (`grafana-data` volume mounted at `/var/lib/grafana`):** Persists Grafana internal state; provisioning (`./provisioning:/etc/grafana/provisioning:ro`) and dashboards (`./dashboards:/var/lib/grafana/dashboards:ro`) are mounted read-only.
@@ -184,32 +180,38 @@ Storage volumes and metric series used by the stack:
 
 ## Configuration
 
+**In plain English:** These settings act as the dials and safety locks that control how often checks run, when alarms trigger, and who is allowed to log in.
+
 | Variable / Setting | Required | Default | Meaning |
 |---|---|---|---|
 | `GF_SECURITY_ADMIN_USER` | no | `admin` | Grafana administrator username |
-| `GF_SECURITY_ADMIN_PASSWORD` | yes | none (`:?` error) | Grafana administrator password; container refuses to start if unset |
-| `GF_USERS_ALLOW_SIGN_UP` | fixed | `"false"` | Disables public user self-registration in Grafana |
-| Prometheus port binding | fixed | `127.0.0.1:9090:9090` | Restricts Prometheus UI/API to localhost only (`--web.enable-lifecycle` removed) |
-| Grafana port binding | fixed | `3002:3000` | Exposes Grafana UI on host port `3002` |
-| External Docker network | yes | `dwms-net` | Shared Compose network used to reach DWMS services |
-| `scrape_interval` / `evaluation_interval` | fixed | `15s` | How often Prometheus scrapes `/metrics` and evaluates `alerts.yml` |
-| `DWMSServiceDown` | rule | `up == 0` for `1m` | `critical` alert when a target is unreachable for over 1 minute |
-| `DWMSHighErrorRate` | rule | `5xx` ratio `> 0.05` for `5m` | `warning` alert when 5xx responses exceed 5% over 5 minutes |
-| `DWMSHighLatencyP99` | rule | p99 `> 0.5` for `5m` | `warning` alert when p99 request latency exceeds 500 ms over 5 minutes |
+| `GF_SECURITY_ADMIN_PASSWORD` | yes | none (`:?` error) | Grafana administrator password; refuses to start if missing |
+| `GF_USERS_ALLOW_SIGN_UP` | fixed | `"false"` | Blocks strangers from creating their own Grafana accounts |
+| Prometheus port binding | fixed | `127.0.0.1:9090:9090` | Locks Prometheus to this computer only (`--web.enable-lifecycle` removed) |
+| Grafana port binding | fixed | `3002:3000` | Opens Grafana in your browser on port `3002` |
+| External Docker network | yes | `dwms-net` | Shared private network connecting all DWMS services |
+| `scrape_interval` / `evaluation_interval` | fixed | `15s` | How often Prometheus checks `/metrics` and evaluates `alerts.yml` |
+| `DWMSServiceDown` | rule | `up == 0` for `1m` | `critical` alarm when a service is unreachable for over 1 minute |
+| `DWMSHighErrorRate` | rule | `5xx` ratio `> 0.05` for `5m` | `warning` alarm when server failures (`5xx`) exceed 5% over 5 minutes |
+| `DWMSHighLatencyP99` | rule | p99 `> 0.5` for `5m` | `warning` alarm when the slowest 1% of requests (`p99`) take over 500 ms for 5 minutes |
 
 !!! warning "Security defaults"
     Prometheus is bound strictly to `127.0.0.1:9090` with `--web.enable-lifecycle` disabled so no unauthenticated client can trigger `/-/quit` or `/-/reload`. Grafana blocks startup if `GF_SECURITY_ADMIN_PASSWORD` is unset.
 
 ## Errors
 
+**In plain English:** Common setup problems you might run into and how to fix them quickly:
+
 | Condition | Behavior / Status | How to Resolve |
 |---|---|---|
 | `GF_SECURITY_ADMIN_PASSWORD` is unset or empty | Compose fails to start Grafana (`:?Set a Grafana admin password`) | Export `GF_SECURITY_ADMIN_PASSWORD` before running `docker compose up` |
 | `dwms-net` network does not exist | `docker compose up` fails because `dwms-net` is `external: true` | Run `docker network create dwms-net` or start the core Compose stack first |
-| Service does not expose `/metrics` | Scrape returns `404`, `up` becomes `0`, `DWMSServiceDown` fires after `1m` | Expected until backend services instrument `/metrics` |
+| Service does not expose `/metrics` | Scrape returns `404`, `up` becomes `0`, `DWMSServiceDown` fires after `1m` | Expected until backend services add their `/metrics` counter page |
 | Invalid YAML/JSON or PromQL rule syntax | `promtool` or Python validation exits non-zero | Fix syntax and re-run `promtool check config` and `promtool check rules` |
 
 ## Incident Response Runbook (When an Alert Fires)
+
+**In plain English:** If an alarm turns red in Prometheus or Grafana, follow this action table to find and fix the problem:
 
 | Alert (Severity) | Impact on Users | First Triage Check | Mitigation |
 |---|---|---|---|
@@ -221,7 +223,7 @@ Storage volumes and metric series used by the stack:
 
 ### 1. Purpose
 
-Start Prometheus and Grafana locally on `dwms-net` and verify that all YAML, JSON, Compose, and alerting configurations are valid.
+Start Prometheus and Grafana on your own computer, connect them to `dwms-net`, and prove that every configuration file and alarm rule works cleanly.
 
 ### 2. Before you start
 
@@ -270,14 +272,16 @@ When running the containers live, check `http://127.0.0.1:9090/-/healthy` and `h
 
 ## Limits and known gaps
 
-- **Backend `/metrics` instrumentation:** Open service PRs do not expose `/metrics` yet, so `up` evaluates to `0` (`DWMSServiceDown` fires) and the request rate/latency panels remain empty until services instrument `http_requests_total` and `http_request_duration_seconds_bucket`.
+**In plain English:** Honest list of what is intentionally left for later or depends on other teams' services:
+
+- **Backend `/metrics` pages not added yet:** Open service PRs do not expose `/metrics` yet, so `up` shows `0` (`DWMSServiceDown` fires) and the traffic/speed charts stay empty until each service team adds its `/metrics` counter page (`http_requests_total` and `http_request_duration_seconds_bucket`).
 - **Compose layout (`#145` vs `#97`):** Current config targets `#145` (`dwms-net`, `gateway:8000`, ports `8001` through `8005`). If `#97` (`dwms` network, `gateway:8080`) lands instead, `prometheus.yml` and both `compose.yml` files will be aligned in a follow-up.
 - **`analytics` service:** Features 45 to 47 (`analytics`) are not yet scraped; will be added once its port and `/metrics` endpoint are finalized.
-- **Alertmanager:** Alert rules are evaluated in Prometheus UI only; external Alertmanager notification routing is left as a follow-up.
+- **Alertmanager (email/Slack notifications):** Alert rules are evaluated in the Prometheus UI today; sending alerts out to email or chat is left as a follow-up.
 
 ## Related
 
-- **ADR:** N/A (Feature 4 does not use an ADR per `SUB_MODULES.md`)
+- **ADR:** N/A (Feature 4 is infrastructure tooling rather than an application architecture decision, so no separate ADR document is required per `SUB_MODULES.md`)
 - **Implementation PR (`4/IMP`):** [PR #188](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/188) (Claim: [Discussion #187](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/187))
 - **Documentation PR (`4/DOC`):** [PR #306](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/306) by `@AwalCodes` (Claim: [Discussion #303](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/303))
 - **Testing Role (`4/TEST`):** Open for claim (`test/chore/metrics-visible`, [Discussion #269](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/269))

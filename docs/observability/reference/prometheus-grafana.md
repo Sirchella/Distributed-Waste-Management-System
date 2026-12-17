@@ -150,6 +150,22 @@ Prometheus scrapes its own health plus all six core DWMS microservices on `dwms-
 | `3` | `5xx Error Rate by Service` | `timeseries` | Percentage of failed server responses per service |
 | `4` | `p99 Request Latency (seconds)` | `timeseries` | 99th-percentile response time (slowest 1% of requests) |
 
+## Live Preview Screenshots
+
+These screenshots were captured from the live Prometheus and Grafana containers running locally on `dwms-net`:
+
+1. **Grafana `DWMS Service Overview` Dashboard (`http://localhost:3002`):** Shows all 4 auto-provisioned panels querying Prometheus (`Service Up Status` reads `0` for all 6 services until backend microservices expose `/metrics`):
+
+   ![Grafana DWMS Service Overview dashboard showing four provisioned panels](../assets/grafana-overview.png)
+
+2. **Prometheus Alert Rules (`http://127.0.0.1:9090/alerts`):** Confirms all 3 alert rules from `alerts.yml` are loaded (`DWMSServiceDown` firing as expected because backend services are not running yet, while `DWMSHighErrorRate` and `DWMSHighLatencyP99` stay inactive):
+
+   ![Prometheus alerts page showing DWMSServiceDown firing and error and latency rules inactive](../assets/prometheus-alerts.png)
+
+3. **Prometheus Scrape Targets (`http://127.0.0.1:9090/targets`):** Shows the configured `/metrics` endpoints and objective labels (`platform`, `obj1`, `obj2`, `obj3`) being checked every 15 seconds:
+
+   ![Prometheus targets page showing configured DWMS service endpoints and objective labels](../assets/prometheus-targets.png)
+
 ## Design Rationale and Engineering Standards
 
 - **RED Method for Microservices:** Metrics follow the industry-standard **RED** method: **R**ate (`http_requests_total`), **E**rrors (`status=~"5.."`), and **D**uration (`http_request_duration_seconds_bucket`), paired with `up` availability.

@@ -300,5 +300,5 @@ When running the containers live, check `http://127.0.0.1:9090/-/healthy` and `h
 - **ADR:** N/A (Feature 4 is infrastructure tooling rather than an application architecture decision, so no separate ADR document is required per `SUB_MODULES.md`)
 - **Implementation PR (`4/IMP`):** [PR #188](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/188) (Claim: [Discussion #187](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/187))
 - **Documentation PR (`4/DOC`):** [PR #306](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/306) by `@AwalCodes` (Claim: [Discussion #303](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/303))
-- **Testing Role (`4/TEST`):** Open for claim (`test/chore/metrics-visible`, [Discussion #269](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/269))
+- **Testing PR (`4/TEST`):** [PR #354](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/354) by `@nsangouh09-glitch` (Claim: [Discussion #351](https://github.com/sas-bergson/Distributed-Waste-Management-System/discussions/351))
 - **Local config README:** `infrastructure/observability/README.md`
